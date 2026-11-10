@@ -26,7 +26,14 @@ require_once MODX_CORE_PATH . 'model/modx/modx.class.php';
 $modx = new modX();
 $modx->initialize('mgr');
 $modx->getService('error', 'error.modError');
-$modx->lexicon->load('mxlogger:default');
+
+$corePath = $modx->getOption('mxlogger.core_path', null, $modx->getOption('core_path') . 'components/mxlogger/');
+require_once $corePath . 'processors/mgr/log/filters.php';
+require_once $corePath . 'processors/mgr/log/exporter.php';
+
+// Лексикон — до проверок доступа и шапки; язык сводится к языку менеджера
+// (см. mxLoggerLogExporter::loadLexicon).
+mxLoggerLogExporter::loadLexicon($modx);
 
 // Доступ только авторизованному менеджеру.
 if (!$modx->user || !$modx->user->isAuthenticated('mgr')) {
@@ -40,10 +47,6 @@ if (!$modx->hasPermission('mxlogger_view')) {
     header('HTTP/1.1 403 Forbidden');
     exit('Forbidden');
 }
-
-$corePath = $modx->getOption('mxlogger.core_path', null, $modx->getOption('core_path') . 'components/mxlogger/');
-require_once $corePath . 'processors/mgr/log/filters.php';
-require_once $corePath . 'processors/mgr/log/exporter.php';
 
 // Формат: md (по умолчанию) или txt — нормализуется внутри экспортёра.
 $format = isset($_GET['format']) ? strtolower(trim((string) $_GET['format'])) : 'md';

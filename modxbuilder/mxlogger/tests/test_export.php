@@ -28,10 +28,13 @@ require_once $base . 'config.core.php';
 require_once MODX_CORE_PATH . 'config/' . MODX_CONFIG_KEY . '.inc.php';
 require_once MODX_CORE_PATH . 'model/modx/modx.class.php';
 
+// Веб-режим: язык витрины (cultureKey из запроса/сессии) отличается от manager_language.
+// initialize() подхватывает его из $_REQUEST — так же, как в браузере.
+$_REQUEST['cultureKey'] = 'xx';
+
 $modx = new modX();
 $modx->initialize('mgr');
 $modx->getService('error', 'error.modError');
-$modx->lexicon->load('mxlogger:default');
 
 $corePath = $modx->getOption('mxlogger.core_path', null, $modx->getOption('core_path') . 'components/mxlogger/');
 require_once $corePath . 'processors/mgr/log/exporter.php';
@@ -49,6 +52,15 @@ function check($cond, $name)
         echo "  FAIL: $name\n";
     }
 }
+
+echo "== лексикон шапки (веб-режим: cultureKey != manager_language) ==\n";
+$modx->lexicon->load('mxlogger:default'); // как было до фикса
+$hBefore = (new mxLoggerLogExporter($modx, 'md'))->renderHeader(0, '-', '2026-01-01 00:00:00');
+check(strpos($hBefore, 'mxlogger_export_title') !== false, 'воспроизведение: без фикса в шапке ключи лексикона');
+mxLoggerLogExporter::loadLexicon($modx); // то, что вызывает export.php
+$hAfter = (new mxLoggerLogExporter($modx, 'md'))->renderHeader(0, '-', '2026-01-01 00:00:00');
+check(strpos($hAfter, 'mxlogger_export_') === false, 'после loadLexicon в шапке переводы, не ключи');
+check(strpos($modx->lexicon('mxlogger_export_nofilter'), 'mxlogger_export_') === false, 'mxlogger_export_nofilter переведён');
 
 echo "== decodeJson ==\n";
 check(mxLoggerLogExporter::decodeJson(array('a' => 1, 'b' => 'тест')) === json_encode(array('a' => 1, 'b' => 'тест'), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'массив -> pretty JSON');

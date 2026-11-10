@@ -22,6 +22,22 @@ class mxLoggerLogExporter
     /** @var array кэш user_id => username */
     protected $userCache = array();
 
+    /**
+     * Загрузить лексикон пакета так, чтобы lexicon() находил ключи в эндпоинте.
+     *
+     * В контексте mgr modLexicon::load() кладёт тему под manager_language, а
+     * lexicon() ищет ключ под cultureKey. initialize() переопределяет cultureKey
+     * из $_SESSION['cultureKey'] / $_REQUEST['cultureKey'] (язык витрины), поэтому
+     * в вебе языки расходятся и lexicon() отдаёт сам ключ. В CLI сессии нет —
+     * там всё совпадало. Сводим cultureKey к языку менеджера (как modConnectorRequest).
+     */
+    public static function loadLexicon(modX $modx)
+    {
+        $lang = $modx->getOption('manager_language', null, $modx->getOption('cultureKey', null, 'en'));
+        $modx->setOption('cultureKey', $lang);
+        $modx->lexicon->load('mxlogger:default');
+    }
+
     public function __construct(modX $modx, $format)
     {
         $this->modx = $modx;
