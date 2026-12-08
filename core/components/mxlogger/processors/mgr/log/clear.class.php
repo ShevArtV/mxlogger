@@ -34,7 +34,12 @@ class mxLoggerLogClearProcessor extends modProcessor
             $removed = $this->modx->exec('DELETE FROM ' . $this->modx->getTableName('mxLoggerLog'));
             $removed = ($removed === false) ? 0 : (int) $removed;
         } else {
-            $removed = (int) $this->modx->removeCollection('mxLoggerLog', $where);
+            // Не removeCollection: тот выполняет toSQL(), где xPDO 2 подставляет
+            // значения цепочкой замен «:N» — значение с «:1» портит соседние условия.
+            $q = $this->modx->newQuery('mxLoggerLog');
+            $q->command('DELETE');
+            $q->where($where);
+            $removed = ($q->prepare() && $q->stmt->execute()) ? $q->stmt->rowCount() : 0;
         }
 
         return $this->success(

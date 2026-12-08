@@ -21,5 +21,13 @@ $modx->setLogTarget(XPDO_CLI_MODE ? 'ECHO' : 'HTML');
 
 $modxBuilder = new modxBuilder($modx,$buildConfig);
 
+// Ключ standalone-просмотрщика — секрет стенда, в пакет не едет: файловый
+// резолвер берёт каталог компонента целиком, поэтому на время сборки убираем ключ.
+$standaloneKey = $buildConfig['source_core'] . 'standalone.key';
+$standaloneKeyAside = dirname($standaloneKey, 2) . '/.mxlogger-standalone.key.build';
+if (is_file($standaloneKey) && rename($standaloneKey, $standaloneKeyAside)) {
+    register_shutdown_function('rename', $standaloneKeyAside, $standaloneKey);
+}
+
 //Сборка компонента
 $modxBuilder->buildComponent();

@@ -24,7 +24,7 @@ $buildConfig = array(
     "real_package_name" => "mxLogger",
     //name for folder
     "package_name" => "mxlogger",
-    "package_version" => "1.3.3",
+    "package_version" => "1.3.4",
     "package_release" => "pl",
     "package_table_prefix" => "mxlogger_",
     "package_class_prefix" => "mxlogger",

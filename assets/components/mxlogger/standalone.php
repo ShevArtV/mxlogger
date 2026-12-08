@@ -135,11 +135,12 @@ try {
         $args[] = $tu;
     }
     if ($f['q'] !== '') {
-        $where[] = '(message LIKE ? OR class LIKE ? OR function LIKE ? OR file LIKE ? OR CONCAT(class, \'::\', function) LIKE ? OR CONCAT(file, \':\', line) LIKE ?)';
-        $like = '%' . $f['q'] . '%';
+        // `function` — зарезервированное слово MySQL 8; \ % _ в запросе ищутся буквально.
+        $where[] = '(`message` LIKE ? OR `class` LIKE ? OR `function` LIKE ? OR `file` LIKE ? OR CONCAT(`class`, \'::\', `function`) LIKE ? OR CONCAT(`file`, \':\', `line`) LIKE ?)';
+        $like = '%' . addcslashes($f['q'], '\\%_') . '%';
         for ($i = 0; $i < 6; $i++) { $args[] = $like; }
     }
-    $sql = 'SELECT id, tags, process_uid, level, message, class, function, file, line, user_id, session_id, ip, createdon, context, trace'
+    $sql = 'SELECT id, tags, process_uid, level, message, class, `function`, file, line, user_id, session_id, ip, createdon, context, trace'
         . ' FROM `' . $table . '`'
         . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
         . ' ORDER BY id DESC LIMIT ' . $limit;

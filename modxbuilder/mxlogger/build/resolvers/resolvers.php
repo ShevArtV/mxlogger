@@ -31,5 +31,8 @@ return array(
         array(
             'source' => $this->config['resolvers'] . 'resolver.pluginevents.php',
         ),
+        array(
+            'source' => $this->config['resolvers'] . 'resolver.standalonekey.php',
+        ),
     ),
 );
