@@ -37,14 +37,14 @@ $clearClass = require $corePath . 'processors/mgr/log/clear.class.php';
 $day = array('date_from' => '2000-01-01 00:00:00', 'date_to' => '2000-01-01 23:59:59');
 $ts = strtotime('2000-01-01 12:00:00');
 $rows = array(
-    array('Задание оставлено в очереди: Нет активного заказа СДЭК для отмены', 'MsCdek2IntegrateServices\\Helpers\\Order', 'cancel', '/core/x.php', 12),
-    array("O'Reilly; it's union", 'Foo', 'bar', 'a.php', 5),
-    array('plain error', 'Bar', 'baz', 'b.php', 7),
-    array("Done: it's; ok", 'Baz', 'qux', 'c.php', 120),
-    array('100% done a_b', 'Q', 'w', 'd.php', 1),
-    array('ошибка оплаты', 'Pay', 'run', 'e.php', 99),
-    array('x', 'Zed', 'go', 'C:\\win\\f.php', 3),
-    array('100 percent axb', 'R', 'r', 'g.php', 2),
+    array('Задание оставлено в очереди: Нет активного заказа СДЭК для отмены', 'MsCdek2IntegrateServices\\Helpers\\Order', 'cancel', '/core/x.php', 12, 'sA', 'ipA', 1),
+    array("O'Reilly; it's union", 'Foo', 'bar', 'a.php', 5, "s'q; x", 'ipB', 0),
+    array('plain error', 'Bar', 'baz', 'b.php', 7, 's_b', 'ipC', 0),
+    array("Done: it's; ok", 'Baz', 'qux', 'c.php', 120, 's%c', 'ipD', 0),
+    array('100% done a_b', 'Q', 'w', 'd.php', 1, 's\d', 'ipE', 0),
+    array('ошибка оплаты', 'Pay', 'run', 'e.php', 99, 'sF', 'ipF', 2),
+    array('x', 'Zed', 'go', 'C:\\win\\f.php', 3, 'sG', 'ipG', 0),
+    array('100 percent axb', 'R', 'r', 'g.php', 2, 'sH', 'ipH', 0),
 );
 // Ожидания — номера строк $rows (1-based).
 $all = range(1, count($rows));
@@ -61,12 +61,33 @@ $cases = array(
     'nomatch' => array(), '?' => array(), 'a;b' => array(),
 );
 
-$seed = function () use ($modx, $rows, $ts, $day) {
+// Фильтр «Польз/сессия/IP» (ident): session_id, ip, user_id по числу и username.
+$identCases = array(
+    "O'Brien; union" => array(1), "s'q; x" => array(2), "'q;" => array(2), 'MXL' => array(1, 6),
+    '%' => array(4, 6), '_' => array(3, 6), '\\' => array(5, 6), 's_' => array(3), 's%' => array(4),
+    'ipC' => array(3), 'nomatch' => array(), '999999999' => array(),
+);
+$userNames = array(1 => "Mxl O'Brien; union", 2 => 'mxl%\\_z');
+$dropUsers = function () use ($modx, $userNames) {
+    // Без каскада remove(): у тестового пользователя нет профиля и групп.
+    $modx->removeCollection('modUser', array('username:IN' => array_values($userNames)));
+};
+$dropUsers();
+$uids = array();
+foreach ($userNames as $k => $name) {
+    $u = $modx->newObject('modUser', array('username' => $name));
+    $u->save();
+    $uids[$k] = (int) $u->get('id');
+}
+$identCases[(string) $uids[1]] = array(1);
+
+$seed = function () use ($modx, $rows, $ts, $day, $uids) {
     $modx->removeCollection('mxLoggerLog', array('createdon:>=' => strtotime($day['date_from']), 'createdon:<=' => strtotime($day['date_to'])));
     $ids = array();
     foreach ($rows as $i => $r) {
         $o = $modx->newObject('mxLoggerLog', array(
             'message' => $r[0], 'class' => $r[1], 'function' => $r[2], 'file' => $r[3], 'line' => $r[4],
+            'session_id' => $r[5], 'ip' => $r[6], 'user_id' => $r[7] ? $uids[$r[7]] : 0,
             'level' => 'info', 'tags' => ',mxltest,', 'createdon' => $ts,
         ));
         $o->save();
@@ -85,8 +106,16 @@ $fetch = function ($criteria) use ($modx, &$ids) {
 
 $fail = 0;
 $ids = $seed();
+$runs = array();
 foreach ($cases as $q => $expected) {
-    $props = array_merge($day, array('query' => $q));
+    $runs[] = array($q, array('query' => $q), $expected);
+}
+foreach ($identCases as $q => $expected) {
+    $runs[] = array('ident ' . $q, array('ident' => (string) $q), $expected);
+}
+foreach ($runs as $run) {
+    list($q, $props, $expected) = $run;
+    $props = array_merge($day, $props);
     ob_start();
     $where = mxLoggerLogFilters::build($modx, $props);
     $c = $modx->newQuery('mxLoggerLog');
@@ -105,5 +134,6 @@ foreach ($cases as $q => $expected) {
     $ids = $seed();
 }
 $modx->removeCollection('mxLoggerLog', array('createdon' => $ts));
-echo ($fail ? "FAILED: $fail" : 'OK') . ' of ' . count($cases) . "\n";
+$dropUsers();
+echo ($fail ? "FAILED: $fail" : 'OK') . ' of ' . count($runs) . "\n";
 exit($fail ? 1 : 0);

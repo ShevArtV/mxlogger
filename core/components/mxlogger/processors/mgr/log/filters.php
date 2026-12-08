@@ -70,21 +70,23 @@ class mxLoggerLogFilters
             $where[] = self::search($query);
         }
 
-        // Пользователь / сессия / ip — отдельной группой (AND к остальным).
-        // Пользователь: по user_id (если число) и по username (подзапрос к modUser).
+        // Пользователь / сессия / ip — отдельной группой (AND к остальным):
+        // session_id, ip, user_id по числу и по username. Пользователи по имени
+        // выбираются отдельным запросом — подзапрос в where был бы сырой строкой.
         $ident = self::val($p, 'ident');
         if ($ident !== '') {
-            $q = $modx->quote('%' . $ident . '%');
-            $usersTable = $modx->getTableName('modUser');
-            $conds = array(
-                'session_id LIKE ' . $q,
-                'ip LIKE ' . $q,
-                'user_id IN (SELECT id FROM ' . $usersTable . ' WHERE username LIKE ' . $q . ')',
-            );
-            if (ctype_digit((string) $ident)) {
-                $conds[] = 'user_id = ' . (int) $ident;
+            $like = '%' . self::escapeLike($ident) . '%';
+            $or = array('session_id:LIKE' => $like, 'OR:ip:LIKE' => $like);
+            $users = $modx->newQuery('modUser', array('username:LIKE' => $like));
+            $users->select('id');
+            $ids = ($users->prepare() && $users->stmt->execute()) ? $users->stmt->fetchAll(PDO::FETCH_COLUMN) : array();
+            if (ctype_digit($ident)) {
+                $ids[] = $ident;
             }
-            $where[] = '(' . implode(' OR ', $conds) . ')';
+            if ($ids) {
+                $or['OR:user_id:IN'] = array_map('intval', $ids);
+            }
+            $where[] = $or;
         }
 
         return $where;

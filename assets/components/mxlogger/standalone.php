@@ -115,7 +115,7 @@ try {
     if ($f['ident'] !== '') {
         // Пользователь / сессия / ip. username — подзапросом к таблице пользователей.
         $usersTable = $tablePrefix . 'users';
-        $idLike = '%' . $f['ident'] . '%';
+        $idLike = '%' . addcslashes($f['ident'], '\\%_') . '%';
         $sub = 'session_id LIKE ? OR ip LIKE ? OR user_id IN (SELECT id FROM `' . $usersTable . '` WHERE username LIKE ?)';
         $args[] = $idLike;
         $args[] = $idLike;
